@@ -117,8 +117,10 @@ name = "island-hook"
 version = "0.9.0"
 dependencies = [
  "island-core",
+ "island-ipc",
  "libc",
  "serde_json",
+ "windows-sys",
 ]
 
 [[package]]

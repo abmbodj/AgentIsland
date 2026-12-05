@@ -2,7 +2,7 @@
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Once};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use windows_sys::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 use windows_sys::Win32::Networking::WinSock as ws;
@@ -24,12 +24,15 @@ impl Drop for Socket {
     }
 }
 
-fn startup() {
-    static ONCE: Once = Once::new();
-    ONCE.call_once(|| {
+/// Winsock starts once per process. It fails without `SystemRoot` in the environment, and that error is
+/// kept so every later call reports it instead of a confusing "not initialized".
+fn startup() -> io::Result<()> {
+    static RESULT: OnceLock<i32> = OnceLock::new();
+    let code = *RESULT.get_or_init(|| {
         let mut data = unsafe { std::mem::zeroed() };
-        unsafe { ws::WSAStartup(0x202, &mut data) };
+        unsafe { ws::WSAStartup(0x202, &mut data) }
     });
+    if code == 0 { Ok(()) } else { Err(io::Error::from_raw_os_error(code)) }
 }
 
 fn last_error() -> io::Error {
@@ -42,7 +45,7 @@ fn check(result: i32) -> io::Result<()> {
 
 /// A socket that child processes can't inherit (Rust's `Command` spawns with inheritable handles on).
 fn socket() -> io::Result<Socket> {
-    startup();
+    startup()?;
     let s = unsafe { ws::WSASocketW(AF_UNIX as i32, ws::SOCK_STREAM, 0, std::ptr::null(), 0, ws::WSA_FLAG_NO_HANDLE_INHERIT) };
     if s == ws::INVALID_SOCKET { Err(last_error()) } else { Ok(Socket(s)) }
 }

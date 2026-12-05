@@ -44,8 +44,7 @@ jobs:
             core/target
           key: windows-cargo-${{ hashFiles('core/Cargo.lock') }}-${{ github.sha }}
           restore-keys: windows-cargo-${{ hashFiles('core/Cargo.lock') }}-
-      # Grows to the whole workspace as each crate gains its Windows half.
-      - name: Rust tests (local IPC and core)
-        run: cargo test -p island-ipc -p island-core
+      - name: Rust tests (unit + E2E hook→socket→core)
+        run: cargo test --workspace
       - name: Lint
-        run: cargo clippy -p island-ipc -p island-core --all-targets -- -D warnings -A clippy::style -A clippy::complexity
+        run: cargo clippy --workspace --all-targets -- -D warnings -A clippy::style -A clippy::complexity
